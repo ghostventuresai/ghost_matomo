@@ -39,6 +39,27 @@ describe('PresetDateRangeResolver', () => {
     }
   });
 
+  it('resolves week presets from any date in the matching week', () => {
+    const today = new Date('2026-06-02');
+
+    expect(getPresetIdFromPeriodAndDate('week', '2026-05-26', today)).toBe('lastWeekMonSun');
+  });
+
+  it('resolves month and year presets from any date in the matching period', () => {
+    const today = new Date('2026-02-16');
+
+    expect(getPresetIdFromPeriodAndDate('month', '2026-01-02', today)).toBe('lastMonth');
+    expect(getPresetIdFromPeriodAndDate('year', '2025-06-15', today)).toBe('lastYear');
+  });
+
+  it('resolves current-period presets from any date in the current period', () => {
+    const today = new Date('2026-06-02');
+
+    expect(getPresetIdFromPeriodAndDate('week', '2026-06-01', today)).toBe('thisWeekMonToday');
+    expect(getPresetIdFromPeriodAndDate('month', '2026-06-01', today)).toBe('thisMonth');
+    expect(getPresetIdFromPeriodAndDate('year', '2026-01-23', today)).toBe('thisYear');
+  });
+
   it('falls back to tokenized period/date values for historic hash values', () => {
     const today = new Date('2026-02-16');
 
@@ -60,6 +81,6 @@ describe('PresetDateRangeResolver', () => {
 
     expect(getPresetIdFromPeriodAndDate('day', '2026-02-14', today)).toBeNull();
     expect(getPresetIdFromPeriodAndDate('range', '2026-02-01,2026-02-14', today)).toBeNull();
-    expect(getPresetIdFromPeriodAndDate('month', '2026-01-02', today)).toBeNull();
+    expect(getPresetIdFromPeriodAndDate('week', '2026-02-03', today)).toBeNull();
   });
 });

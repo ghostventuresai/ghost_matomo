@@ -931,4 +931,26 @@ describe('PeriodSelector', () => {
     expect(appliedDate.getTime()).toBe(maxDate.getTime());
     expect(appliedDate.getTime()).not.toBe(movedDate.getTime());
   });
+
+  it('highlights last week for any date within that week', () => {
+    const originalTimezoneOffset = window.piwik.timezoneOffset;
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(new Date('2026-06-01T12:00:00Z').valueOf());
+    window.piwik.timezoneOffset = 0;
+
+    const vm: any = {
+      pendingPresetSelection: null,
+      selectedPeriod: 'week',
+      committedPeriod: 'week',
+      committedAnchorDate: new Date('2026-05-26'),
+      appliedRangeStartDate: null,
+      appliedRangeEndDate: null,
+    };
+
+    try {
+      expect(computed.activePresetId.call(vm)).toBe('lastWeekMonSun');
+    } finally {
+      nowSpy.mockRestore();
+      window.piwik.timezoneOffset = originalTimezoneOffset;
+    }
+  });
 });

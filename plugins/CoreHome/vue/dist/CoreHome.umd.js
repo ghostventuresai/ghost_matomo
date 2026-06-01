@@ -7899,11 +7899,31 @@ function resolvePresetDateRange(presetId, todayInput) {
   }
 }
 function getPresetIdFromPeriodAndDate(period, date, todayInput = getToday()) {
-  const matchingPreset = PRESET_DATE_RANGES.find(preset => {
-    const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
-    return resolvedPreset.period === period && resolvedPreset.date === date;
-  });
-  return (matchingPreset === null || matchingPreset === void 0 ? void 0 : matchingPreset.id) || getTokenPresetIdFromPeriodAndDate(period, date);
+  try {
+    const exactMatch = PRESET_DATE_RANGES.find(preset => {
+      const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
+      return resolvedPreset.period === period && resolvedPreset.date === date;
+    });
+    if (exactMatch) {
+      return exactMatch.id;
+    }
+    const selectedDateRange = Periods_Periods.parse(period, date).getDateRange();
+    const matchingPreset = PRESET_DATE_RANGES.find(preset => {
+      const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
+      const presetDateRange = [resolvedPreset.startDate, resolvedPreset.endDate];
+      const isCurrentPeriodPreset = preset.id.startsWith('this');
+      if (resolvedPreset.period !== period) {
+        return false;
+      }
+      if (isCurrentPeriodPreset) {
+        return selectedDateRange[0].getTime() === presetDateRange[0].getTime() && selectedDateRange[1].getTime() >= presetDateRange[1].getTime();
+      }
+      return selectedDateRange[0].getTime() === presetDateRange[0].getTime() && selectedDateRange[1].getTime() === presetDateRange[1].getTime();
+    });
+    return (matchingPreset === null || matchingPreset === void 0 ? void 0 : matchingPreset.id) || getTokenPresetIdFromPeriodAndDate(period, date);
+  } catch (_unused) {
+    return getTokenPresetIdFromPeriodAndDate(period, date);
+  }
 }
 // CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-typescript/node_modules/cache-loader/dist/cjs.js??ref--15-0!./node_modules/babel-loader/lib!./node_modules/@vue/cli-plugin-typescript/node_modules/ts-loader??ref--15-2!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/CoreHome/vue/src/PeriodSelector/PresetDateRanges.vue?vue&type=script&lang=ts
 

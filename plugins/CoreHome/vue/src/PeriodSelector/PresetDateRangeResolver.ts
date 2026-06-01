@@ -5,7 +5,7 @@
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 
-import { format, getToday } from '../Periods';
+import { Periods, format, getToday } from '../Periods';
 
 export type PresetDateRangeId =
   | 'today'
@@ -300,10 +300,38 @@ export function getPresetIdFromPeriodAndDate(
   date: string,
   todayInput: Date = getToday(),
 ): PresetDateRangeId|null {
-  const matchingPreset = PRESET_DATE_RANGES.find((preset) => {
-    const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
-    return resolvedPreset.period === period && resolvedPreset.date === date;
-  });
+  try {
+    const exactMatch = PRESET_DATE_RANGES.find((preset) => {
+      const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
+      return resolvedPreset.period === period && resolvedPreset.date === date;
+    });
 
-  return matchingPreset?.id || getTokenPresetIdFromPeriodAndDate(period, date);
+    if (exactMatch) {
+      return exactMatch.id;
+    }
+
+    const selectedDateRange = Periods.parse(period, date).getDateRange();
+
+    const matchingPreset = PRESET_DATE_RANGES.find((preset) => {
+      const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
+      const presetDateRange = [resolvedPreset.startDate, resolvedPreset.endDate];
+      const isCurrentPeriodPreset = preset.id.startsWith('this');
+
+      if (resolvedPreset.period !== period) {
+        return false;
+      }
+
+      if (isCurrentPeriodPreset) {
+        return selectedDateRange[0].getTime() === presetDateRange[0].getTime()
+          && selectedDateRange[1].getTime() >= presetDateRange[1].getTime();
+      }
+
+      return selectedDateRange[0].getTime() === presetDateRange[0].getTime()
+        && selectedDateRange[1].getTime() === presetDateRange[1].getTime();
+    });
+
+    return matchingPreset?.id || getTokenPresetIdFromPeriodAndDate(period, date);
+  } catch {
+    return getTokenPresetIdFromPeriodAndDate(period, date);
+  }
 }
