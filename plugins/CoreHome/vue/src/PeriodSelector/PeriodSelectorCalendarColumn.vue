@@ -134,7 +134,6 @@ export default defineComponent({
     'single-date-select',
     'apply-click',
     'disabled-apply-interaction',
-    'range-preset-date-cell-click-capture',
     'update:isComparing',
     'update:comparePeriodType',
     'update:compareStartDate',

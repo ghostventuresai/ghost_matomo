@@ -64,7 +64,6 @@ describe('PeriodSelector', () => {
       periodsFiltered: ['day', 'week', 'month', 'year', 'range'],
       uiSelection: { type: 'period', id: 'day' },
       lastInteractionSource: null,
-      activePresetId: null,
       pendingPresetSelection: null,
       selectedPeriod: 'day',
       committedPeriod: 'day',
@@ -74,7 +73,6 @@ describe('PeriodSelector', () => {
       appliedRangeEndDate: '2026-02-18',
       isRangeValid: false,
       commitSelectionToUrl: jest.fn(),
-      syncActivePresetId: methods.syncActivePresetId,
       getCurrentSelectionDateString: methods.getCurrentSelectionDateString,
       setUiSelection(selection: { type: string; id: string }, source: string|null) {
         this.uiSelection = selection;
@@ -92,7 +90,7 @@ describe('PeriodSelector', () => {
     });
 
     expect(vm.uiSelection).toEqual({ type: 'preset', id: 'last7days' });
-    expect(vm.activePresetId).toBe('last7days');
+    expect(computed.activePresetId.call(vm)).toBe('last7days');
     expect(vm.pendingPresetSelection).toMatchObject({
       id: 'last7days',
       period: 'range',
@@ -109,7 +107,6 @@ describe('PeriodSelector', () => {
       periodsFiltered: ['day', 'week', 'month', 'year', 'range'],
       uiSelection: { type: 'period', id: 'day' },
       lastInteractionSource: null,
-      activePresetId: null,
       pendingPresetSelection: null,
       selectedPeriod: 'day',
       calendarViewport: 'range',
@@ -120,7 +117,6 @@ describe('PeriodSelector', () => {
       appliedRangeEndDate: '2026-02-18',
       isRangeValid: false,
       commitSelectionToUrl: jest.fn(),
-      syncActivePresetId: methods.syncActivePresetId,
       getCurrentSelectionDateString: methods.getCurrentSelectionDateString,
       setUiSelection(selection: { type: string; id: string }, source: string|null) {
         this.uiSelection = selection;
@@ -144,7 +140,7 @@ describe('PeriodSelector', () => {
       id: 'yesterday',
       period: 'day',
     });
-    expect(vm.activePresetId).toBe('yesterday');
+    expect(computed.activePresetId.call(vm)).toBe('yesterday');
     expect(vm.singleCalendarSelectedDate).toEqual(new Date('2026-02-17'));
     expect(vm.commitSelectionToUrl).not.toHaveBeenCalled();
   });
@@ -154,7 +150,6 @@ describe('PeriodSelector', () => {
       periodsFiltered: ['day'],
       uiSelection: { type: 'period', id: 'day' },
       lastInteractionSource: null,
-      activePresetId: null,
       pendingPresetSelection: null,
       selectedPeriod: 'day',
       calendarViewport: 'single',
@@ -173,7 +168,7 @@ describe('PeriodSelector', () => {
 
     expect(vm.setUiSelection).not.toHaveBeenCalled();
     expect(vm.uiSelection).toEqual({ type: 'period', id: 'day' });
-    expect(vm.activePresetId).toBeNull();
+    expect(computed.activePresetId.call(vm)).toBeNull();
     expect(vm.pendingPresetSelection).toBeNull();
     expect(vm.selectedPeriod).toBe('day');
     expect(vm.calendarViewport).toBe('single');
@@ -261,7 +256,6 @@ describe('PeriodSelector', () => {
       periodsFiltered: ['day', 'week', 'month', 'year', 'range'],
       uiSelection: { type: 'period', id: 'day' },
       lastInteractionSource: null,
-      activePresetId: null,
       pendingPresetSelection: null,
       selectedPeriod: 'day',
       committedPeriod: 'day',
@@ -311,7 +305,6 @@ describe('PeriodSelector', () => {
       selectedPeriod: 'day',
       calendarViewport: 'single',
       singleCalendarSelectedDate: new Date('2026-02-18'),
-      activePresetId: 'today',
       pendingPresetSelection: { id: 'today' },
       isCompareDirty: false,
       hasPendingNonRangePeriodChange: true,
@@ -320,7 +313,6 @@ describe('PeriodSelector', () => {
         this.lastInteractionSource = source;
       },
       clearPresetSelection() {
-        this.activePresetId = null;
         this.pendingPresetSelection = null;
       },
     });
@@ -331,7 +323,7 @@ describe('PeriodSelector', () => {
     expect(vm.calendarViewport).toBe('single');
     expect(vm.singleCalendarSelectedDate).toBeNull();
     expect(vm.pendingPresetSelection).toBeNull();
-    expect(vm.activePresetId).toBeNull();
+    expect(computed.activePresetId.call(vm)).toBeNull();
 
     callOnApplyClicked(vm);
 
@@ -385,7 +377,6 @@ describe('PeriodSelector', () => {
     const vm: any = {
       periodsFiltered: ['day', 'week', 'month', 'year', 'range'],
       uiSelection: { type: 'period', id: 'day' },
-      activePresetId: null,
       pendingPresetSelection: { id: 'last30days' },
       setUiSelection: jest.fn(),
       clearPresetSelection: jest.fn(),
@@ -394,7 +385,6 @@ describe('PeriodSelector', () => {
     methods.applyUiSelectionFromHash.call(vm, 'range', 'last7', null);
 
     expect(vm.uiSelection).toEqual({ type: 'period', id: 'range' });
-    expect(vm.activePresetId).toBe('last7days');
     expect(vm.pendingPresetSelection).toBeNull();
     expect(vm.setUiSelection).not.toHaveBeenCalled();
     expect(vm.clearPresetSelection).not.toHaveBeenCalled();
@@ -404,13 +394,16 @@ describe('PeriodSelector', () => {
     const vm: any = {
       periodsFiltered: ['day', 'week', 'month', 'year', 'range'],
       uiSelection: { type: 'preset', id: 'last7days' },
-      activePresetId: 'last7days',
+      selectedPeriod: 'range',
+      committedPeriod: 'range',
+      committedAnchorDate: null,
+      appliedRangeStartDate: null,
+      appliedRangeEndDate: null,
       setUiSelection(selection: { type: string; id: string }, source: string|null) {
         this.uiSelection = selection;
         this.lastInteractionSource = source;
       },
       clearPresetSelection() {
-        this.activePresetId = null;
         this.pendingPresetSelection = null;
       },
     };
@@ -418,7 +411,7 @@ describe('PeriodSelector', () => {
     methods.applyUiSelectionFromHash.call(vm, 'range', '2026-01-01,2026-03-31', null);
 
     expect(vm.uiSelection).toEqual({ type: 'period', id: 'range' });
-    expect(vm.activePresetId).toBeNull();
+    expect(computed.activePresetId.call(vm)).toBeNull();
   });
 
   it('commits the concrete range when applying compare-only changes', () => {
@@ -636,20 +629,17 @@ describe('PeriodSelector', () => {
       committedAnchorDate: new Date('2026-06-01'),
       appliedRangeStartDate: '2026-06-01',
       appliedRangeEndDate: '2026-06-01',
-      activePresetId: null,
       getCurrentSelectionDateString: methods.getCurrentSelectionDateString,
     };
 
     try {
-      methods.syncActivePresetId.call(vm);
-      expect(vm.activePresetId).toBe('today');
+      expect(computed.activePresetId.call(vm)).toBe('today');
 
       vm.committedAnchorDate = new Date('2026-05-30');
       vm.appliedRangeStartDate = '2026-05-30';
       vm.appliedRangeEndDate = '2026-05-30';
 
-      methods.syncActivePresetId.call(vm);
-      expect(vm.activePresetId).toBeNull();
+      expect(computed.activePresetId.call(vm)).toBeNull();
     } finally {
       nowSpy.mockRestore();
       window.piwik.timezoneOffset = originalTimezoneOffset;
@@ -910,38 +900,6 @@ describe('PeriodSelector', () => {
       selectedPeriod: 'range',
     };
     expect(computed.isRangePresetSelection.call(periodRangeVm)).toBe(false);
-  });
-
-  it('leaves range date-cell clicks alone when the selector is period-owned', () => {
-    const presetVm: any = {
-      isRangePresetSelection: false,
-    };
-
-    const blockedEvent: any = {
-      target: {
-        closest: jest.fn(() => ({})),
-      },
-      preventDefault: jest.fn(),
-      stopPropagation: jest.fn(),
-    };
-
-    methods.onRangePresetDateCellClickCapture.call(presetVm, blockedEvent);
-
-    expect(blockedEvent.preventDefault).not.toHaveBeenCalled();
-    expect(blockedEvent.stopPropagation).not.toHaveBeenCalled();
-
-    const ignoredEvent: any = {
-      target: {
-        closest: jest.fn(() => null),
-      },
-      preventDefault: jest.fn(),
-      stopPropagation: jest.fn(),
-    };
-
-    methods.onRangePresetDateCellClickCapture.call(presetVm, ignoredEvent);
-
-    expect(ignoredEvent.preventDefault).not.toHaveBeenCalled();
-    expect(ignoredEvent.stopPropagation).not.toHaveBeenCalled();
   });
 
   it('applies a clamped date when movePeriod shifts past max boundary', () => {

@@ -197,7 +197,6 @@ describe('PeriodSelector hash sync', () => {
       committedAnchorDate: null,
       appliedRangeStartDate: null,
       appliedRangeEndDate: null,
-      activePresetId: null,
       pendingPresetSelection: { id: 'last30days' },
       calendarViewport: 'single',
       compareAppliedSignature: '',
@@ -225,7 +224,6 @@ describe('PeriodSelector hash sync', () => {
     expect(vm.appliedRangeEndDate).toBe(format(expectedEndDate));
     expect(vm.calendarViewport).toBe('range');
     expect(vm.uiSelection).toEqual({ type: 'period', id: 'range' });
-    expect(vm.activePresetId).toBe('last7days');
     expect(vm.pendingPresetSelection).toBeNull();
 
     (MatomoUrl as any).url.value = originalUrl;
@@ -307,7 +305,6 @@ describe('PeriodSelector hash sync', () => {
       startDate: new Date('2026-02-12'),
       endDate: new Date('2026-02-18'),
     };
-    (wrapper.vm as any).activePresetId = 'last7days';
     (wrapper.vm as any).uiSelection = { type: 'period', id: 'range' };
 
     setUrl(

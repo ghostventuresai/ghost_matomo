@@ -37,7 +37,6 @@ describe('PresetDateRanges', () => {
   function mountComponent(customProps = {}) {
     return mount(PresetDateRanges, {
       props: {
-        modelValue: null,
         checkedPresetId: null,
         minDate: new Date('2000-01-01'),
         maxDate: new Date('2100-12-31'),
@@ -95,12 +94,10 @@ describe('PresetDateRanges', () => {
     ]);
   });
 
-  it('should emit update:modelValue and select payload when preset is selected', async () => {
+  it('should emit select payload when preset is selected', async () => {
     const wrapper = mountComponent();
 
     await wrapper.find('#preset_date_lastMonth').trigger('change');
-
-    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['lastMonth']);
 
     const selectPayload = getSelectPayload(wrapper);
     expect(selectPayload.id).toBe('lastMonth');
@@ -206,7 +203,6 @@ describe('PresetDateRanges', () => {
 
   it('should check presets only when preset owner is active', async () => {
     const wrapper = mountComponent({
-      modelValue: 'lastMonth',
       checkedPresetId: null,
     });
 
