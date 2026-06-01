@@ -197,6 +197,7 @@ describe('PeriodSelector hash sync', () => {
       committedAnchorDate: null,
       appliedRangeStartDate: null,
       appliedRangeEndDate: null,
+      activePresetId: null,
       pendingPresetSelection: { id: 'last30days' },
       calendarViewport: 'single',
       compareAppliedSignature: '',
@@ -223,6 +224,9 @@ describe('PeriodSelector hash sync', () => {
     expect(vm.appliedRangeStartDate).toBe(format(expectedStartDate));
     expect(vm.appliedRangeEndDate).toBe(format(expectedEndDate));
     expect(vm.calendarViewport).toBe('range');
+    expect(vm.uiSelection).toEqual({ type: 'period', id: 'range' });
+    expect(vm.activePresetId).toBe('last7days');
+    expect(vm.pendingPresetSelection).toBeNull();
 
     (MatomoUrl as any).url.value = originalUrl;
   });
@@ -299,12 +303,12 @@ describe('PeriodSelector hash sync', () => {
     (wrapper.vm as any).pendingPresetSelection = {
       id: 'last7days',
       period: 'range',
-      date: 'last7',
+      date: '2026-02-12,2026-02-18',
       startDate: new Date('2026-02-12'),
       endDate: new Date('2026-02-18'),
     };
     (wrapper.vm as any).activePresetId = 'last7days';
-    (wrapper.vm as any).uiSelection = { type: 'preset', id: 'last7days' };
+    (wrapper.vm as any).uiSelection = { type: 'period', id: 'range' };
 
     setUrl(
       'https://matomo.test/index.php?module=CoreHome&action=index&period=day&date=today'
@@ -314,7 +318,7 @@ describe('PeriodSelector hash sync', () => {
 
     expect((wrapper.vm as any).pendingPresetSelection).toBeNull();
     expect((wrapper.vm as any).activePresetId).toBe('today');
-    expect((wrapper.vm as any).uiSelection).toEqual({ type: 'preset', id: 'today' });
+    expect((wrapper.vm as any).uiSelection).toEqual({ type: 'period', id: 'day' });
     expect((wrapper.vm as any).lastKnownHashContextKey).toBe(
       createContextKey(createBaseContext({ category: 'General_Visitors', subcategory: 'General_Overview' })),
     );

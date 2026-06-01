@@ -12,7 +12,7 @@
       <PeriodOptions
         :model-value="uiSelectedPeriod"
         :periods="periodsFiltered"
-        :checked-period-id="uiSelection.type === 'period' ? uiSelection.id : null"
+        :checked-period-id="uiSelectedPeriod"
         :active-date-period="appliedPeriod"
         @update:model-value="$emit('update:uiSelectedPeriod', $event)"
         @select="$emit('period-select', $event)"
@@ -20,7 +20,7 @@
       />
       <PresetDateRanges
         :model-value="activePresetId"
-        :checked-preset-id="uiSelection.type === 'preset' ? uiSelection.id : null"
+        :checked-preset-id="activePresetId"
         :allowed-periods="periodsFiltered"
         :min-date="minAllowedDate"
         :max-date="maxAllowedDate"

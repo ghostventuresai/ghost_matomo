@@ -119,6 +119,7 @@ import {
   parseDate,
   Range,
   format,
+  getToday,
   datesAreInTheSamePeriod,
 } from '../Periods';
 import Tooltips from '../Tooltips/Tooltips';
@@ -139,7 +140,10 @@ import type {
   PresetDateRangeId,
   PresetDateRangeSelection,
 } from './PresetDateRangeResolver';
-import { getTokenPresetIdFromPeriodAndDate } from './PresetDateRangeResolver';
+import {
+  getPresetIdFromPeriodAndDate,
+  getTokenPresetIdFromPeriodAndDate,
+} from './PresetDateRangeResolver';
 import {
   getContextKeyFromParsed,
   getSelectionKey,
@@ -160,6 +164,37 @@ import {
   isValidDate,
   isSingleCalendarPeriod,
 } from './PeriodSelector.types';
+
+function resolveActivePresetIdFromSelection(state: Pick<PeriodSelectorState,
+  'pendingPresetSelection'
+  | 'selectedPeriod'
+  | 'committedAnchorDate'
+  | 'appliedRangeStartDate'
+  | 'appliedRangeEndDate'
+>): PresetDateRangeId|null {
+  if (state.pendingPresetSelection) {
+    return state.pendingPresetSelection.id;
+  }
+
+  let currentDate: string|null = null;
+  if (state.selectedPeriod === RANGE_PERIOD) {
+    if (state.appliedRangeStartDate && state.appliedRangeEndDate) {
+      currentDate = `${state.appliedRangeStartDate},${state.appliedRangeEndDate}`;
+    }
+  } else if (state.committedAnchorDate) {
+    currentDate = format(state.committedAnchorDate);
+  }
+
+  if (!currentDate) {
+    return null;
+  }
+
+  return getPresetIdFromPeriodAndDate(
+    state.selectedPeriod,
+    currentDate,
+    getToday(),
+  );
+}
 
 export default defineComponent({
   name: 'PeriodSelector',
@@ -483,7 +518,28 @@ export default defineComponent({
 
       const currentDateString = format(date);
       this.clearPresetSelection();
+      if (typeof this.syncActivePresetId === 'function') {
+        this.syncActivePresetId();
+      }
       this.commitSelectionToUrl(currentDateString, this.selectedPeriod);
+    },
+    getCurrentSelectionDateString(): string|null {
+      if (this.selectedPeriod === RANGE_PERIOD) {
+        if (!this.appliedRangeStartDate || !this.appliedRangeEndDate) {
+          return null;
+        }
+
+        return `${this.appliedRangeStartDate},${this.appliedRangeEndDate}`;
+      }
+
+      if (!this.committedAnchorDate) {
+        return null;
+      }
+
+      return format(this.committedAnchorDate);
+    },
+    syncActivePresetId() {
+      this.activePresetId = resolveActivePresetIdFromSelection(this);
     },
     commitSelectionToUrl(date: string, period: string) {
       this.nextHashUiSelection = { ...this.uiSelection };
@@ -502,6 +558,9 @@ export default defineComponent({
       if (payload.period === RANGE_PERIOD) {
         this.calendarViewport = 'range';
         this.isRangeValid = true;
+        if (typeof this.syncActivePresetId === 'function') {
+          this.syncActivePresetId();
+        }
         return;
       }
 
@@ -512,6 +571,9 @@ export default defineComponent({
       this.singleCalendarSelectedDate = payload.period === this.committedPeriod
         ? this.committedAnchorDate
         : null;
+      if (typeof this.syncActivePresetId === 'function') {
+        this.syncActivePresetId();
+      }
     },
     onPeriodOptionDblClick(payload: { period: string }) {
       this.onPeriodOptionSelected(payload);
@@ -530,10 +592,7 @@ export default defineComponent({
       this.setPiwikPeriodAndDate(payload.period, this.committedAnchorDate);
     },
     canInteractWithSingleCalendar(): boolean {
-      // Preset-owned selections are intentionally read-only for calendar interactions.
-      // Users must switch ownership via period options before single-calendar clicks can commit.
       return this.calendarViewport === 'single'
-        && this.uiSelection.type === 'period'
         && this.selectedPeriod !== RANGE_PERIOD;
     },
     onDatePickerSelected(date: Date) {
@@ -544,6 +603,7 @@ export default defineComponent({
       this.setUiSelection({ type: 'period', id: this.selectedPeriod }, 'calendar');
       this.setPendingPeriodAndDate(this.selectedPeriod, date);
       this.clearPresetSelection();
+      this.activePresetId = resolveActivePresetIdFromSelection(this);
       this.commitSelectionToUrl(format(date), this.selectedPeriod);
     },
     onPresetDateRangeSelected(selection: PresetDateRangeSelection) {
@@ -551,21 +611,23 @@ export default defineComponent({
         return;
       }
 
-      this.setUiSelection({ type: 'preset', id: selection.id }, 'preset');
-      this.activePresetId = selection.id;
       this.selectedPeriod = selection.period;
-      this.isRangeValid = true;
+      this.calendarViewport = selection.period === RANGE_PERIOD ? 'range' : 'single';
       this.pendingPresetSelection = selection;
-      if (selection.period === RANGE_PERIOD) {
-        this.calendarViewport = 'range';
-        return;
-      }
-
-      this.calendarViewport = 'single';
-      this.singleCalendarSelectedDate = selection.startDate;
+      this.isRangeValid = selection.period === RANGE_PERIOD ? true : this.isRangeValid;
+      this.appliedRangeStartDate = format(selection.startDate);
+      this.appliedRangeEndDate = format(selection.endDate);
       if (isSingleCalendarPeriod(selection.period)) {
         this.singleCalendarPeriod = selection.period;
+        this.singleCalendarSelectedDate = selection.selectedDate;
       }
+      if (typeof this.setUiSelection === 'function') {
+        this.setUiSelection({ type: 'preset', id: selection.id }, 'preset');
+      } else {
+        this.uiSelection = { type: 'preset', id: selection.id };
+        this.lastInteractionSource = 'preset';
+      }
+      this.activePresetId = resolveActivePresetIdFromSelection(this);
     },
     onPresetDateRangeDblClick(selection: PresetDateRangeSelection) {
       this.onPresetDateRangeSelected(selection);
@@ -614,12 +676,24 @@ export default defineComponent({
 
       const pendingPreset = this.pendingPresetSelection!;
       this.committedPeriod = pendingPreset.period;
-      this.committedAnchorDate = pendingPreset.startDate;
+      this.committedAnchorDate = pendingPreset.selectedDate;
       this.appliedRangeStartDate = format(pendingPreset.startDate);
       this.appliedRangeEndDate = format(pendingPreset.endDate);
+      if (isSingleCalendarPeriod(pendingPreset.period)) {
+        this.singleCalendarPeriod = pendingPreset.period;
+        this.singleCalendarSelectedDate = pendingPreset.selectedDate;
+      }
+      if (typeof this.setUiSelection === 'function') {
+        this.setUiSelection({ type: 'period', id: pendingPreset.period }, 'preset');
+      } else {
+        this.uiSelection = { type: 'period', id: pendingPreset.period };
+        this.lastInteractionSource = 'preset';
+      }
       // Keep relative preset tokens in the URL (for example, "last7") so bookmarks stay rolling.
       // Staged start/end dates can be clamped for current UI bounds,
       // but URL semantics stay relative.
+      this.pendingPresetSelection = null;
+      this.activePresetId = resolveActivePresetIdFromSelection(this);
       this.commitSelectionToUrl(
         pendingPreset.date,
         pendingPreset.period,
@@ -733,7 +807,9 @@ export default defineComponent({
       syncedUiSelection: UiSelection|null,
     ) {
       if (syncedUiSelection) {
-        this.uiSelection = syncedUiSelection;
+        this.uiSelection = syncedUiSelection.type === 'preset'
+          ? { type: 'period', id: period }
+          : syncedUiSelection;
         this.activePresetId = syncedUiSelection.type === 'preset'
           ? syncedUiSelection.id
           : null;
@@ -744,14 +820,15 @@ export default defineComponent({
       if (presetId
         && this.periodsFiltered.includes(period)
       ) {
-        this.uiSelection = { type: 'preset', id: presetId };
-        this.activePresetId = presetId;
+        this.uiSelection = { type: 'period', id: period };
         this.pendingPresetSelection = null;
+        this.activePresetId = presetId;
         return;
       }
 
       this.setUiSelection({ type: 'period', id: period }, null);
       this.clearPresetSelection();
+      this.activePresetId = null;
     },
     getCurrentRollingDateParamIfOwnedByPreset(): string|null {
       if (this.uiSelection.type !== 'preset') {
@@ -844,6 +921,7 @@ export default defineComponent({
       this.isRangeValid = period === RANGE_PERIOD ? true : null;
       this.pendingPresetSelection = null;
       this.calendarViewport = period === RANGE_PERIOD ? 'range' : 'single';
+      this.activePresetId = resolveActivePresetIdFromSelection(this);
       this.compareAppliedSignature = this.compareCurrentSignature;
     },
     setRangeStartEndFromPeriod(period: string, dateStr: string) {
@@ -857,7 +935,6 @@ export default defineComponent({
     },
     canInteractWithRangeCalendar(): boolean {
       return this.calendarViewport === 'range'
-        && this.uiSelection.type === 'period'
         && this.selectedPeriod === RANGE_PERIOD;
     },
     onRangeChange(start: string, end: string) {
@@ -873,7 +950,17 @@ export default defineComponent({
       this.isRangeValid = true;
       this.appliedRangeStartDate = start;
       this.appliedRangeEndDate = end;
-      this.setUiSelection({ type: 'period', id: RANGE_PERIOD }, 'range');
+      if (typeof this.setUiSelection === 'function') {
+        this.setUiSelection({ type: 'period', id: RANGE_PERIOD }, 'range');
+      } else {
+        this.uiSelection = { type: 'period', id: RANGE_PERIOD };
+        this.lastInteractionSource = 'range';
+      }
+      this.pendingPresetSelection = null;
+      if (typeof this.clearPresetSelection === 'function') {
+        this.clearPresetSelection();
+      }
+      this.activePresetId = resolveActivePresetIdFromSelection(this);
     },
     onRangePresetDateCellClickCapture(event: MouseEvent) {
       if (!this.isRangePresetSelection) {
