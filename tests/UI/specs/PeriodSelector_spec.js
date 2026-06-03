@@ -209,6 +209,36 @@ describe("PeriodSelector", function () {
         expect(appliedUrl).to.not.equal(initialUrl);
     });
 
+    it('should keep the calendar interactive after selecting a preset', async function () {
+        await page.goto(url);
+        await page.click('.periodSelector .title');
+        await page.evaluate(function () {
+            piwikHelper.isReportingPage = function () {
+                return true;
+            };
+        });
+
+        await page.click('#preset_date_yesterday');
+        await waitForPeriodChecked('#period_id_day');
+        await page.waitForFunction(() => window.$('#preset_date_yesterday').is(':checked'));
+
+        const initialUrl = await page.url();
+
+        const dateCell = await page.jQuery('.period-date .ui-datepicker-calendar a:contains(12)');
+        await dateCell.click();
+        await page.waitForFunction((initial) => window.location.href !== initial, {}, initialUrl);
+
+        const stateAfterCalendarClick = await page.evaluate(function () {
+            return {
+                dayChecked: $('#period_id_day').is(':checked'),
+                presetChecked: $('#preset_date_yesterday').is(':checked'),
+            };
+        });
+
+        expect(stateAfterCalendarClick.dayChecked).to.equal(true);
+        expect(stateAfterCalendarClick.presetChecked).to.equal(false);
+    });
+
     it('should keep range selection pending until apply', async function () {
         await page.goto(url);
         await page.click('.periodSelector .title');

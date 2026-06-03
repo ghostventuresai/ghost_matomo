@@ -5,7 +5,7 @@
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 
-import { format } from '../Periods';
+import { Periods, format, getToday } from '../Periods';
 
 export type PresetDateRangeId =
   | 'today'
@@ -31,6 +31,7 @@ export interface PresetDateRangeSelection {
   id: PresetDateRangeId;
   period: 'day'|'week'|'month'|'year'|'range';
   date: string;
+  selectedDate: Date;
   startDate: Date;
   endDate: Date;
 }
@@ -144,7 +145,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'day',
-        date: 'today',
+        date: format(today),
+        selectedDate: today,
         startDate: today,
         endDate: today,
       };
@@ -153,7 +155,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'day',
-        date: 'yesterday',
+        date: format(yesterday),
+        selectedDate: yesterday,
         startDate: yesterday,
         endDate: yesterday,
       };
@@ -163,7 +166,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'range',
-        date: 'last7',
+        date: makeRangeDateParam(startDate, today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
@@ -173,7 +177,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'range',
-        date: 'last30',
+        date: makeRangeDateParam(startDate, today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
@@ -183,7 +188,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'range',
-        date: 'last90',
+        date: makeRangeDateParam(startDate, today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
@@ -195,7 +201,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'week',
-        date: 'lastweek',
+        date: format(startDate),
+        selectedDate: startDate,
         startDate,
         endDate,
       };
@@ -207,7 +214,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'month',
-        date: 'lastmonth',
+        date: format(startDate),
+        selectedDate: startDate,
         startDate,
         endDate,
       };
@@ -220,6 +228,7 @@ export function resolvePresetDateRange(
         id: presetId,
         period: 'range',
         date: makeRangeDateParam(startDate, endDate),
+        selectedDate: endDate,
         startDate,
         endDate,
       };
@@ -231,20 +240,19 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'year',
-        date: 'lastyear',
+        date: format(startDate),
+        selectedDate: startDate,
         startDate,
         endDate,
       };
     }
     case 'thisWeekMonToday': {
       const startDate = startOfWeekMonday(today);
-      // Intentionally keep compatibility with existing URL semantics:
-      // period=week&date=today remains the canonical "this week (Mon - Today)" selection.
-      // The selector derives the visible effective range from the current max-date bounds.
       return {
         id: presetId,
         period: 'week',
-        date: 'today',
+        date: format(today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
@@ -254,7 +262,8 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'month',
-        date: 'today',
+        date: format(today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
@@ -265,6 +274,7 @@ export function resolvePresetDateRange(
         id: presetId,
         period: 'range',
         date: makeRangeDateParam(startDate, today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
@@ -274,12 +284,54 @@ export function resolvePresetDateRange(
       return {
         id: presetId,
         period: 'year',
-        date: 'today',
+        date: format(today),
+        selectedDate: today,
         startDate,
         endDate: today,
       };
     }
     default:
       throw new Error(`Unknown preset date range: ${presetId as string}`);
+  }
+}
+
+export function getPresetIdFromPeriodAndDate(
+  period: string,
+  date: string,
+  todayInput: Date = getToday(),
+): PresetDateRangeId|null {
+  try {
+    const exactMatch = PRESET_DATE_RANGES.find((preset) => {
+      const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
+      return resolvedPreset.period === period && resolvedPreset.date === date;
+    });
+
+    if (exactMatch) {
+      return exactMatch.id;
+    }
+
+    const selectedDateRange = Periods.parse(period, date).getDateRange();
+
+    const matchingPreset = PRESET_DATE_RANGES.find((preset) => {
+      const resolvedPreset = resolvePresetDateRange(preset.id, todayInput);
+      const presetDateRange = [resolvedPreset.startDate, resolvedPreset.endDate];
+      const isCurrentPeriodPreset = preset.id.startsWith('this');
+
+      if (resolvedPreset.period !== period) {
+        return false;
+      }
+
+      if (isCurrentPeriodPreset) {
+        return selectedDateRange[0].getTime() === presetDateRange[0].getTime()
+          && selectedDateRange[1].getTime() >= presetDateRange[1].getTime();
+      }
+
+      return selectedDateRange[0].getTime() === presetDateRange[0].getTime()
+        && selectedDateRange[1].getTime() === presetDateRange[1].getTime();
+    });
+
+    return matchingPreset?.id || getTokenPresetIdFromPeriodAndDate(period, date);
+  } catch {
+    return getTokenPresetIdFromPeriodAndDate(period, date);
   }
 }

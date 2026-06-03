@@ -71,10 +71,6 @@ let nextPresetDateRangeGroupId = 0;
 
 export default defineComponent({
   props: {
-    modelValue: {
-      type: String as PropType<PresetDateRangeId|null>,
-      default: null,
-    },
     checkedPresetId: {
       type: String as PropType<PresetDateRangeId|null>,
       default: null,
@@ -104,7 +100,7 @@ export default defineComponent({
       presetInputName,
     };
   },
-  emits: ['update:modelValue', 'select', 'dblclick'],
+  emits: ['select', 'dblclick'],
   computed: {
     presetDateRanges(): PresetDateRangeOption[] {
       return PRESET_DATE_RANGES.filter(
@@ -127,7 +123,6 @@ export default defineComponent({
     handlePresetSelected(presetId: PresetDateRangeId) {
       const resolvedPreset = resolvePresetDateRange(presetId, this.today);
 
-      this.$emit('update:modelValue', presetId);
       this.$emit('select', {
         ...resolvedPreset,
         startDate: clampDateToBounds(resolvedPreset.startDate, this.minDate, this.maxDate),
